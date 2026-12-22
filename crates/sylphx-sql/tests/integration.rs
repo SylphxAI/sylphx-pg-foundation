@@ -101,3 +101,37 @@ mod window_frames;
 mod xml_constructors;
 #[path = "cases/xmltable.rs"]
 mod xmltable;
+
+#[test]
+fn typed_bindings_preserve_value_equality_and_type_identity() {
+    use sylphx_sql::ast_expr::TextLiteral;
+    let mut a = TextLiteral::from("1");
+    let mut b = a.clone();
+    a.bind_value(1u64);
+    assert_ne!(a, b);
+    b.bind_value(1u64);
+    assert_eq!(a, b);
+    assert_eq!(a.clone().bound_as::<u64>(), Some(&1));
+    b.bind_value(1i64);
+    assert_ne!(a, b);
+    assert!(b.bound_as::<u64>().is_none());
+}
+
+#[test]
+fn aggregate_support_names_retain_quoted_components() {
+    let sql = r#"CREATE AGGREGATE x(int) (SFUNC = f, STYPE = int, SUPPORT = s."a.b")"#;
+    assert!(deparse_sql(&roundtrip(sql)).contains(r#""a.b""#));
+}
+
+#[test]
+fn legacy_and_mixed_support_paths_preserve_final_option_kind() {
+    for (options, literal) in [
+        ("SUPPORT = 's.f'", true),
+        ("SUPPORT = s.g, SUPPORT = 's.f'", true),
+        ("SUPPORT = 's.f', SUPPORT = s.g", false),
+    ] {
+        let sql = format!("CREATE AGGREGATE x(int) (SFUNC = f, STYPE = int, {options})");
+        let canonical = deparse_sql(&roundtrip(&sql));
+        assert_eq!(canonical.contains("'s.f'"), literal);
+    }
+}

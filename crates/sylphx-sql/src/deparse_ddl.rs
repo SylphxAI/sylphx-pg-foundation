@@ -613,6 +613,13 @@ impl Writer<'_> {
                         w.text(v);
                     }
                 });
+                if let Some(name) = &spec.support {
+                    if !spec.options.is_empty() {
+                        self.push(", ");
+                    }
+                    self.push("SUPPORT = ");
+                    self.name(name);
+                }
                 self.push(")");
             }
             Ddl::AlterAggregate(spec) => {

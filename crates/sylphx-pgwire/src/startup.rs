@@ -7,7 +7,8 @@ use crate::{
 
 /// Maximum size of an untagged startup packet, including its length field.
 pub const MAX_STARTUP_PACKET_LEN: u32 = 10_000;
-pub(crate) const SSL_REQUEST: u32 = 80_877_103;
+/// PostgreSQL SSLRequest code.
+pub const SSL_REQUEST: u32 = 80_877_103;
 const GSSENC_REQUEST: u32 = 80_877_104;
 const CANCEL_REQUEST: u32 = 80_877_102;
 
@@ -30,9 +31,12 @@ impl ProtocolVersion {
     }
     /// Checks a cancellation key against the negotiated protocol version.
     pub const fn accepts_cancel_key(self, bytes: &[u8]) -> bool {
+        self.accepts_cancel_key_len(bytes.len())
+    }
+    pub(crate) const fn accepts_cancel_key_len(self, len: usize) -> bool {
         match self {
-            Self::V30 => bytes.len() == 4,
-            Self::V32 => bytes.len() >= 4 && bytes.len() <= 256,
+            Self::V30 => len == 4,
+            Self::V32 => len >= 4 && len <= 256,
         }
     }
 }

@@ -8,6 +8,8 @@
 use std::io::{self, Read};
 
 mod frame;
+#[cfg(kani)]
+mod kani_proofs;
 
 pub mod backend;
 pub mod frontend;

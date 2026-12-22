@@ -141,8 +141,8 @@ impl PgError {
         self
     }
 
-    #[allow(dead_code)]
-    pub(crate) fn invalid_input_syntax(ty: &str, input: &str) -> Self {
+    /// Report an invalid textual input for a PostgreSQL type.
+    pub fn invalid_input_syntax(ty: &str, input: &str) -> Self {
         Self::error(
             SqlState::INVALID_TEXT_REPRESENTATION,
             format!("invalid input syntax for type {ty}: \"{input}\""),

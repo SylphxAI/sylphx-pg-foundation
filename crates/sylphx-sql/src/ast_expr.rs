@@ -7,13 +7,24 @@ use crate::{
 
 use std::{num::NonZeroU32, ops::Deref};
 
+// Keep execution values outside the parser's dependency graph.
+trait Binding: std::any::Any + Send + Sync + std::fmt::Debug {
+    fn equals(&self, other: &dyn std::any::Any) -> bool;
+}
+
+impl<T: std::any::Any + Send + Sync + std::fmt::Debug + Eq> Binding for T {
+    fn equals(&self, other: &dyn std::any::Any) -> bool {
+        other.downcast_ref::<T>() == Some(self)
+    }
+}
+
 /// Decoded SQL string and optional position in its original query.
 /// Source coordinates do not participate in semantic AST equality.
-#[derive(Clone, Debug, Eq)]
+#[derive(Clone, Debug)]
 pub struct TextLiteral {
     value: Box<str>,
     position: Option<NonZeroU32>,
-    bound: Option<Box<sylphx_pg_error::Datum>>,
+    bound: Option<std::sync::Arc<dyn Binding>>,
 }
 
 impl TextLiteral {
@@ -27,12 +38,23 @@ impl TextLiteral {
 
     /// Return the value of this literal if decoded during statement preparation.
     pub fn bound(&self) -> Option<&sylphx_pg_error::Datum> {
-        self.bound.as_deref()
+        self.bound_as()
     }
 
     /// Retain the decoded value rather than performing type input again on execution.
     pub fn bind(&mut self, value: sylphx_pg_error::Datum) {
-        self.bound = Some(Box::new(value));
+        self.bind_value(value);
+    }
+
+    /// Retrieve a prepared value of the execution engine's concrete type.
+    pub fn bound_as<T: 'static>(&self) -> Option<&T> {
+        let value: &dyn std::any::Any = self.bound.as_deref()?;
+        value.downcast_ref()
+    }
+
+    /// Store a typed, immutable execution value without linking an engine.
+    pub fn bind_value<T: 'static + Send + Sync + std::fmt::Debug + Eq>(&mut self, value: T) {
+        self.bound = Some(std::sync::Arc::new(value));
     }
 
     /// One-based character position of the original string token, if parsed.
@@ -49,9 +71,16 @@ impl Deref for TextLiteral {
     }
 }
 
+impl Eq for TextLiteral {}
+
 impl PartialEq for TextLiteral {
     fn eq(&self, other: &Self) -> bool {
-        self.value == other.value && self.bound == other.bound
+        self.value == other.value
+            && match (self.bound.as_deref(), other.bound.as_deref()) {
+                (None, None) => true,
+                (Some(a), Some(b)) => a.equals(b),
+                _ => false,
+            }
     }
 }
 

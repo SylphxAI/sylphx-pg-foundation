@@ -2,8 +2,8 @@
 
 #![forbid(unsafe_code)]
 
-mod error;
-mod error_detail;
+pub mod error;
+pub mod error_detail;
 
 pub use error::{PgError, Result, Severity, SqlState};
 pub use error_detail::PgErrorDetail;
