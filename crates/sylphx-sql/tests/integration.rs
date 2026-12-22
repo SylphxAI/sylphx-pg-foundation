@@ -122,3 +122,16 @@ fn aggregate_support_names_retain_quoted_components() {
     let sql = r#"CREATE AGGREGATE x(int) (SFUNC = f, STYPE = int, SUPPORT = s."a.b")"#;
     assert!(deparse_sql(&roundtrip(sql)).contains(r#""a.b""#));
 }
+
+#[test]
+fn legacy_and_mixed_support_paths_preserve_final_option_kind() {
+    for (options, literal) in [
+        ("SUPPORT = 's.f'", true),
+        ("SUPPORT = s.g, SUPPORT = 's.f'", true),
+        ("SUPPORT = 's.f', SUPPORT = s.g", false),
+    ] {
+        let sql = format!("CREATE AGGREGATE x(int) (SFUNC = f, STYPE = int, {options})");
+        let canonical = deparse_sql(&roundtrip(&sql));
+        assert_eq!(canonical.contains("'s.f'"), literal);
+    }
+}

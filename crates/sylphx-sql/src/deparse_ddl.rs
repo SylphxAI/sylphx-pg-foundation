@@ -610,11 +610,7 @@ impl Writer<'_> {
                     w.ident(k);
                     if !v.is_empty() {
                         w.push(" = ");
-                        if k == "support" {
-                            w.ident(v);
-                        } else {
-                            w.text(v);
-                        }
+                        w.text(v);
                     }
                 });
                 if let Some(name) = &spec.support {
