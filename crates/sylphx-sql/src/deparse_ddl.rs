@@ -610,9 +610,20 @@ impl Writer<'_> {
                     w.ident(k);
                     if !v.is_empty() {
                         w.push(" = ");
-                        w.text(v);
+                        if k == "support" {
+                            w.ident(v);
+                        } else {
+                            w.text(v);
+                        }
                     }
                 });
+                if let Some(name) = &spec.support {
+                    if !spec.options.is_empty() {
+                        self.push(", ");
+                    }
+                    self.push("SUPPORT = ");
+                    self.name(name);
+                }
                 self.push(")");
             }
             Ddl::AlterAggregate(spec) => {

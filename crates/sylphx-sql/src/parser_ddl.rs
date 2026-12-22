@@ -2372,9 +2372,13 @@ impl Parser<'_> {
         } else {
             (None, None, Vec::new())
         };
-        let options = self.parens(|p| {
+        let mut support = None;
+        let mut options = self.parens(|p| {
             p.list(|p| {
                 let key = p.label()?;
+                if key == "support" {
+                    support = None;
+                }
                 let val = if p.eat(&T::Eq) {
                     if matches!(p.peek(), T::StringLit(_)) {
                         p.string()?
@@ -2409,8 +2413,16 @@ impl Parser<'_> {
                                 if neg { format!("-{s}") } else { s }
                             }
                             T::Ident { .. } | T::Keyword(_) if !neg => {
-                                let name = p.name()?.join(".");
-                                if p.at(&T::LParen) {
+                                let parts = p.name()?;
+                                let name = parts.join(".");
+                                if key == "support" {
+                                    // PostgreSQL parses these as type modifiers, not
+                                    // a signature. The lookup always takes internal.
+                                    if p.at(&T::LParen) {
+                                        p.parens(|p| p.list(Self::expr))?;
+                                    }
+                                    support = Some(parts);
+                                } else if p.at(&T::LParen) {
                                     p.parens(|p| {
                                         if !p.at(&T::RParen) {
                                             p.type_name()?;
@@ -2432,12 +2444,18 @@ impl Parser<'_> {
                 Ok((key, val))
             })
         })?;
+        // The last SUPPORT option controls lookup, including mixed
+        // identifier and literal spellings.
+        if support.is_some() {
+            options.retain(|(key, _)| key != "support");
+        }
         Ok(Ddl::CreateAggregate(Box::new(CreateAggregate {
             replace,
             name,
             args,
             direct_args,
             variadic_args,
+            support,
             options,
         })))
     }

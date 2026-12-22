@@ -28,6 +28,18 @@ pub(super) fn saslname(s: &str) -> Result<(), ScramError> {
     Ok(())
 }
 
+pub(crate) fn attr_key_bit(key: u8) -> Result<u8, ScramError> {
+    let bit = match key {
+        b'a'..=b'z' => key - b'a',
+        b'A'..=b'Z' => key - b'A' + 26,
+        _ => return Err(ScramError::InvalidMessage),
+    };
+    if key == b'm' {
+        return Err(ScramError::InvalidMessage);
+    }
+    Ok(bit)
+}
+
 pub(super) struct Attributes<'a> {
     parts: std::str::Split<'a, char>,
     seen: u64,
@@ -48,12 +60,8 @@ impl<'a> Attributes<'a> {
         let &[key, b'=', ..] = part.as_bytes() else {
             return Err(ScramError::InvalidMessage);
         };
-        let bit = match key {
-            b'a'..=b'z' => key - b'a',
-            b'A'..=b'Z' => key - b'A' + 26,
-            _ => return Err(ScramError::InvalidMessage),
-        };
-        if self.seen & (1 << bit) != 0 || key == b'm' {
+        let bit = attr_key_bit(key)?;
+        if self.seen & (1 << bit) != 0 {
             return Err(ScramError::InvalidMessage);
         }
         self.seen |= 1 << bit;

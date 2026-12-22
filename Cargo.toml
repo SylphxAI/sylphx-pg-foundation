@@ -7,7 +7,7 @@ members = [
 ]
 
 [workspace.package]
-version = "0.2.2"
+version = "0.3.0"
 edition = "2024"
 rust-version = "1.91"
 license = "Apache-2.0"
@@ -26,6 +26,7 @@ sha2 = "0.10"
 subtle = "2.6"
 
 [workspace.lints.rust]
+unexpected_cfgs = { level = "warn", check-cfg = ["cfg(kani)"] }
 unsafe_code = "forbid"
 missing_docs = "deny"
 unused_must_use = "deny"

@@ -10,6 +10,8 @@ mod cache;
 mod client;
 mod crypto;
 mod message;
+#[cfg(kani)]
+pub(crate) use message::attr_key_bit;
 
 pub use cache::ScramKeyCache;
 pub use client::{CachedScramFinal, ScramClient, ScramClientWaitingServerFinal};
