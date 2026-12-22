@@ -298,6 +298,14 @@ impl FrameLen {
         }
         Ok(())
     }
+    #[cfg(kani)]
+    pub(crate) const fn current_len(&self) -> usize {
+        self.len
+    }
+    #[cfg(kani)]
+    pub(crate) const fn effective_limit(&self) -> u32 {
+        self.limit
+    }
     pub(crate) fn string(&mut self, text: &str) -> Result<(), WireError> {
         if find_nul(text.as_bytes()).is_some() {
             return Err(WireError::InvalidField);
