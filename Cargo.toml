@@ -1,0 +1,36 @@
+[workspace]
+resolver = "3"
+members = [
+    "crates/sylphx-pg-error",
+    "crates/sylphx-sql",
+    "crates/sylphx-pgwire",
+]
+
+[workspace.package]
+version = "0.2.2"
+edition = "2024"
+rust-version = "1.91"
+license = "Apache-2.0"
+repository = "https://github.com/SylphxAI/sylphx-pg-foundation"
+
+[workspace.dependencies]
+base64 = "0.22"
+hmac = "0.12"
+pbkdf2 = { version = "0.12", default-features = false, features = ["hmac"] }
+pkcs1 = "0.7"
+rcgen = { version = "0.14", default-features = false, features = ["pem", "ring"] }
+rustls = { version = "0.23", default-features = false, features = ["ring", "std", "tls12"] }
+rustls-pemfile = "2"
+rustls-pki-types = "1"
+sha2 = "0.10"
+subtle = "2.6"
+
+[workspace.lints.rust]
+unsafe_code = "forbid"
+missing_docs = "deny"
+unused_must_use = "deny"
+
+[workspace.lints.clippy]
+dbg_macro = "deny"
+todo = "deny"
+unimplemented = "deny"
