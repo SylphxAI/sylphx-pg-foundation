@@ -1,0 +1,19 @@
+name: Foundation
+on:
+  pull_request:
+  merge_group:
+  push:
+    branches: [main]
+permissions:
+  contents: read
+jobs:
+  ci-ok:
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - run: cargo test --workspace --locked
+      - run: cargo test --locked -p sylphx-pgwire --no-default-features
+      - run: cargo tree --locked --workspace --edges normal,build
