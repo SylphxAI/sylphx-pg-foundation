@@ -339,6 +339,10 @@ pub enum Ddl {
         /// Optional handler function.
         handler: Option<Name>,
     },
+    /// `CREATE EXTENSION [IF NOT EXISTS] <name> [[WITH] [SCHEMA <s>] [VERSION <v>] [CASCADE]]`.
+    CreateExtension(Box<CreateExtension>),
+    /// `ALTER EXTENSION <name> { UPDATE [TO <v>] | SET SCHEMA <s> }`.
+    AlterExtension(Box<AlterExtension>),
     /// Generic `ALTER <object> <name> {RENAME TO | OWNER TO | SET SCHEMA}`.
     AlterGeneric {
         /// Object kind (`Conversion`, `ForeignDataWrapper`, `Server`, `Language`, `Statistics`, `TextSearch*`).
@@ -898,6 +902,42 @@ pub struct CreateDatabase {
     pub connection_limit: Option<i32>,
     /// Declared copy strategy (`WAL_LOG` or `FILE_COPY`), when specified.
     pub strategy: Option<Ident>,
+}
+
+/// `CREATE EXTENSION` definition.
+#[derive(Clone, Debug, Eq, PartialEq)]
+pub struct CreateExtension {
+    /// `IF NOT EXISTS` guard.
+    pub if_not_exists: bool,
+    /// Extension name.
+    pub name: Ident,
+    /// Optional target schema (`SCHEMA <schema>`).
+    pub schema: Option<Ident>,
+    /// Optional requested version (`VERSION <ver>`).
+    pub version: Option<String>,
+    /// Whether `CASCADE` was requested.
+    pub cascade: bool,
+}
+
+/// `ALTER EXTENSION` statement.
+#[derive(Clone, Debug, Eq, PartialEq)]
+pub struct AlterExtension {
+    /// Extension name.
+    pub name: Ident,
+    /// Alteration action.
+    pub action: AlterExtensionAction,
+}
+
+/// Action supported by `ALTER EXTENSION`.
+#[derive(Clone, Debug, Eq, PartialEq)]
+pub enum AlterExtensionAction {
+    /// `UPDATE [TO <version>]`.
+    Update {
+        /// Optional target version.
+        version: Option<String>,
+    },
+    /// `SET SCHEMA <schema>`.
+    SetSchema(Ident),
 }
 
 /// DROP DATABASE targets exactly one database, not a list of catalog objects.

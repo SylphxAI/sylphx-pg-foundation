@@ -561,6 +561,41 @@ impl Writer<'_> {
                     self.name(h);
                 }
             }
+            Ddl::CreateExtension(spec) => {
+                self.push("CREATE EXTENSION ");
+                if spec.if_not_exists {
+                    self.push("IF NOT EXISTS ");
+                }
+                self.ident(&spec.name);
+                if let Some(schema) = &spec.schema {
+                    self.push(" SCHEMA ");
+                    self.ident(schema);
+                }
+                if let Some(version) = &spec.version {
+                    self.push(" VERSION ");
+                    self.text(version);
+                }
+                if spec.cascade {
+                    self.push(" CASCADE");
+                }
+            }
+            Ddl::AlterExtension(spec) => {
+                self.push("ALTER EXTENSION ");
+                self.ident(&spec.name);
+                match &spec.action {
+                    AlterExtensionAction::Update { version } => {
+                        self.push(" UPDATE");
+                        if let Some(ver) = version {
+                            self.push(" TO ");
+                            self.text(ver);
+                        }
+                    }
+                    AlterExtensionAction::SetSchema(schema) => {
+                        self.push(" SET SCHEMA ");
+                        self.ident(schema);
+                    }
+                }
+            }
             Ddl::AlterGeneric { kind, name, action } => {
                 self.push("ALTER ");
                 self.push(kind.sql());

@@ -159,3 +159,99 @@ fn malformed_and_unimplemented_options_are_not_ignored() {
         "DROP DATABASE tenant (FORCE true)",
     ]);
 }
+
+#[test]
+fn create_and_alter_extension_roundtrip_and_safety() {
+    use sylphx_sql::ast_ddl::{AlterExtension, AlterExtensionAction, CreateExtension};
+    use sylphx_sql::deparse;
+
+    for (sql, expected) in [
+        (
+            "CREATE EXTENSION vector",
+            CreateExtension {
+                if_not_exists: false,
+                name: "vector".into(),
+                schema: None,
+                version: None,
+                cascade: false,
+            },
+        ),
+        (
+            "CREATE EXTENSION IF NOT EXISTS pg_stat_statements WITH SCHEMA extensions VERSION '1.12' CASCADE",
+            CreateExtension {
+                if_not_exists: true,
+                name: "pg_stat_statements".into(),
+                schema: Some("extensions".into()),
+                version: Some("1.12".into()),
+                cascade: true,
+            },
+        ),
+        (
+            "CREATE EXTENSION vector VERSION v1 SCHEMA public",
+            CreateExtension {
+                if_not_exists: false,
+                name: "vector".into(),
+                schema: Some("public".into()),
+                version: Some("v1".into()),
+                cascade: false,
+            },
+        ),
+    ] {
+        let stmt = one(sql);
+        let safety = StatementSafetySummary::inspect(&stmt);
+        assert_eq!(safety.kind, Some(DdlKind::CreateExtension));
+        assert_eq!(safety.targets[0].object, Some(expected.name.as_str()));
+        assert!(!safety.destructive);
+        assert_eq!(
+            stmt,
+            Statement::Ddl(Box::new(Ddl::CreateExtension(Box::new(expected))))
+        );
+        assert_eq!(one(&deparse(&stmt)), stmt);
+    }
+
+    for (sql, expected) in [
+        (
+            "ALTER EXTENSION vector UPDATE",
+            AlterExtension {
+                name: "vector".into(),
+                action: AlterExtensionAction::Update { version: None },
+            },
+        ),
+        (
+            "ALTER EXTENSION vector UPDATE TO '0.8.2'",
+            AlterExtension {
+                name: "vector".into(),
+                action: AlterExtensionAction::Update {
+                    version: Some("0.8.2".into()),
+                },
+            },
+        ),
+        (
+            "ALTER EXTENSION vector SET SCHEMA ext",
+            AlterExtension {
+                name: "vector".into(),
+                action: AlterExtensionAction::SetSchema("ext".into()),
+            },
+        ),
+    ] {
+        let stmt = one(sql);
+        let safety = StatementSafetySummary::inspect(&stmt);
+        assert_eq!(safety.kind, Some(DdlKind::AlterExtension));
+        assert_eq!(safety.targets[0].object, Some("vector"));
+        assert!(!safety.destructive);
+        assert_eq!(
+            stmt,
+            Statement::Ddl(Box::new(Ddl::AlterExtension(Box::new(expected))))
+        );
+        assert_eq!(one(&deparse(&stmt)), stmt);
+    }
+
+    crate::reject(&[
+        "CREATE EXTENSION",
+        "CREATE EXTENSION vector SCHEMA a SCHEMA b",
+        "CREATE EXTENSION vector VERSION '1.0' VERSION '2.0'",
+        "CREATE EXTENSION vector CASCADE CASCADE",
+        "ALTER EXTENSION vector",
+        "ALTER EXTENSION vector SET OWNER TO bob",
+    ]);
+}
