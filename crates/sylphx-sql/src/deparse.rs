@@ -198,6 +198,10 @@ pub enum DdlKind {
     AlterSchema,
     /// ALTER DATABASE.
     AlterDatabase,
+    /// CREATE EXTENSION.
+    CreateExtension,
+    /// ALTER EXTENSION.
+    AlterExtension,
     /// REASSIGN OWNED.
     ReassignOwned,
     /// DROP TABLESPACE.

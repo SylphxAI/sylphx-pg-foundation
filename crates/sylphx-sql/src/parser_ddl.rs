@@ -193,6 +193,9 @@ impl Parser<'_> {
                 };
                 return Ok(Ddl::AlterDatabase(name, action));
             }
+            if self.kw(Extension) {
+                return self.alter_extension();
+            }
             if self.kw(Tablespace) {
                 let name = self.ident()?;
                 let action = if self.kw(Rename) {
@@ -1359,6 +1362,9 @@ impl Parser<'_> {
         if replace {
             return Err(self.expected("VIEW, FUNCTION, PROCEDURE, TRIGGER or RULE"));
         }
+        if self.kw(Extension) {
+            return self.create_extension();
+        }
         if self.kw(Constraint) {
             self.need(Trigger)?;
             return self.trigger(false, true);
@@ -1992,6 +1998,73 @@ impl Parser<'_> {
                 _ => Err(self.expected("column name or parenthesized expression")),
             }
         }
+    }
+
+    fn create_extension(&mut self) -> Result<Ddl> {
+        let if_not_exists = self.if_absent()?;
+        let name = self.ident()?;
+        let _ = self.kw(K::With);
+        let mut schema = None;
+        let mut version = None;
+        let mut cascade = false;
+        loop {
+            if self.kw(K::Schema) {
+                if schema.is_some() {
+                    return Err(self.invalid_syntax("conflicting or redundant options"));
+                }
+                schema = Some(self.ident()?);
+            } else if self.word("version") {
+                if version.is_some() {
+                    return Err(self.invalid_syntax("conflicting or redundant options"));
+                }
+                let ver = if matches!(self.peek(), T::StringLit(_)) {
+                    self.string()?
+                } else {
+                    self.ident()?
+                };
+                version = Some(ver);
+            } else if self.kw(K::Cascade) {
+                if cascade {
+                    return Err(self.invalid_syntax("conflicting or redundant options"));
+                }
+                cascade = true;
+            } else {
+                break;
+            }
+        }
+        Ok(Ddl::CreateExtension(Box::new(CreateExtension {
+            if_not_exists,
+            name,
+            schema,
+            version,
+            cascade,
+        })))
+    }
+
+    fn alter_extension(&mut self) -> Result<Ddl> {
+        let name = self.ident()?;
+        let action = if self.kw(K::Update) {
+            let version = if self.kw(K::To) {
+                let ver = if matches!(self.peek(), T::StringLit(_)) {
+                    self.string()?
+                } else {
+                    self.ident()?
+                };
+                Some(ver)
+            } else {
+                None
+            };
+            AlterExtensionAction::Update { version }
+        } else if self.kw(K::Set) {
+            self.need(K::Schema)?;
+            AlterExtensionAction::SetSchema(self.ident()?)
+        } else {
+            return Err(self.expected("UPDATE or SET SCHEMA"));
+        };
+        Ok(Ddl::AlterExtension(Box::new(AlterExtension {
+            name,
+            action,
+        })))
     }
 
     fn create_index(&mut self, unique: bool) -> Result<CreateIndex> {

@@ -161,6 +161,22 @@ impl<'a> StatementSafetySummary<'a> {
                     .push(SafetyTarget::new(O::Language, std::slice::from_ref(name)));
                 return out;
             }
+            Ddl::CreateExtension(spec) => {
+                out.kind = Some(K::CreateExtension);
+                out.targets.push(SafetyTarget::new(
+                    O::Extension,
+                    std::slice::from_ref(&spec.name),
+                ));
+                return out;
+            }
+            Ddl::AlterExtension(spec) => {
+                out.kind = Some(K::AlterExtension);
+                out.targets.push(SafetyTarget::new(
+                    O::Extension,
+                    std::slice::from_ref(&spec.name),
+                ));
+                return out;
+            }
             Ddl::AlterGeneric { kind, name, .. } => {
                 out.kind = Some(K::AlterAggregate);
                 out.targets.push(SafetyTarget::new(*kind, name));
