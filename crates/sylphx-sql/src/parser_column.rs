@@ -349,8 +349,19 @@ impl Parser<'_> {
     fn exclusion_key(&mut self) -> Result<crate::ast_ddl::ExcludeElement> {
         let expr = if self.at(&T::LParen) {
             self.parens(Self::expr)?
+        } else if let Some(expr) = self.special_from_function()? {
+            expr
         } else {
-            crate::ast_expr::Expr::Name(vec![self.ident()?].into())
+            let position = self.position();
+            let overlay_syntax = self.overlay_keyword();
+            let name = self.name()?;
+            if self.at(&T::LParen) {
+                self.call_in_from(name, position, overlay_syntax)?
+            } else if name.len() == 1 {
+                crate::ast_expr::Expr::Name(name.into())
+            } else {
+                return Err(self.expected("column name or function call"));
+            }
         };
         self.need(K::With)?;
         let operator = crate::parser_expr::symbolic_operator(self.peek())

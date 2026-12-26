@@ -442,3 +442,17 @@ fn unique_nulls_not_distinct_roundtrips_for_indexes_and_constraints() {
         "CREATE TABLE t (a int UNIQUE NULLS)",
     ]);
 }
+
+#[test]
+fn exclusion_constraint_accepts_function_expressions() {
+    for sql in [
+        "CREATE TABLE meeting_rooms (org_id text, room_id text, slot_start timestamptz, slot_end timestamptz, CONSTRAINT meeting_room_no_overlap EXCLUDE USING gist (org_id WITH =, room_id WITH =, tstzrange(slot_start, slot_end, '[)'::text) WITH &&))",
+        "ALTER TABLE pay_scales ADD CONSTRAINT pay_scales_excl EXCLUDE USING gist (org_id WITH =, daterange(effective_from, effective_to, '[]'::text) WITH &&) WHERE (is_active)",
+        "CREATE TABLE seats (org_id text, starts_on date, ends_before date, EXCLUDE USING gist (org_id WITH =, pg_catalog.daterange(starts_on, ends_before) WITH &&))",
+        "CREATE TABLE t (a int, b int, EXCLUDE USING gist ((a + b) WITH =))",
+    ] {
+        let text = deparse_sql(&roundtrip(sql));
+        assert!(text.contains(r#"EXCLUDE USING "gist""#), "{sql} -> {text}");
+    }
+    crate::reject(&["CREATE TABLE t (a int, EXCLUDE USING gist (s.a WITH =))"]);
+}
