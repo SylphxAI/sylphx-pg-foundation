@@ -11,6 +11,7 @@ fn comment_addresses_and_text() {
         "COMMENT ON VIEW shipping.receipts IS $body$read only$body$",
         "COMMENT ON SEQUENCE shipping.order_seq IS 'ticket numbers'",
         "COMMENT ON SCHEMA shipping IS ''",
+        "COMMENT ON EXTENSION vector IS 'vector data type'",
         "COMMENT ON ROLE dispatcher IS 'shared description'",
         "COMMENT ON CONSTRAINT positive ON shipping.receipts IS 'business rule'",
         "COMMENT ON TYPE timestamp with time zone IS 'instant'",
