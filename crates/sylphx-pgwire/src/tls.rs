@@ -25,6 +25,7 @@ use rustls::{
     ClientConfig, ClientConnection, ConnectionCommon, ProtocolVersion, RootCertStore, ServerConfig,
     ServerConnection, SignatureScheme, StreamOwned, client::ResolvesClientCert, sign::CertifiedKey,
 };
+use rustls_pki_types::pem::{self, PemObject};
 use rustls_pki_types::{CertificateDer, PrivateKeyDer, ServerName};
 
 use crate::startup::SSL_REQUEST;
@@ -137,12 +138,12 @@ impl TlsServerConfig {
     /// password/SCRAM callers remain supported; any presented client
     /// certificate must validate against `client_ca`.
     pub fn from_pem_bytes_with_client_ca(
-        mut chain: &[u8],
-        mut key: &[u8],
+        chain: &[u8],
+        key: &[u8],
         client_ca: &[u8],
     ) -> Result<Self, TlsError> {
-        let chain = rustls_pemfile::certs(&mut chain).collect::<io::Result<Vec<_>>>()?;
-        let key = rustls_pemfile::private_key(&mut key)?.ok_or(TlsError::MissingPrivateKey)?;
+        let chain = read_pem_certs(chain)?;
+        let key = read_pem_private_key(key)?;
         let roots = read_root_store(client_ca)?;
         Self::build(chain, key, Some(roots))
     }
@@ -158,9 +159,9 @@ impl TlsServerConfig {
         )
     }
 
-    fn from_pem_readers(mut chain: impl BufRead, mut key: impl BufRead) -> Result<Self, TlsError> {
-        let chain = rustls_pemfile::certs(&mut chain).collect::<io::Result<Vec<_>>>()?;
-        let key = rustls_pemfile::private_key(&mut key)?.ok_or(TlsError::MissingPrivateKey)?;
+    fn from_pem_readers(chain: impl BufRead, key: impl BufRead) -> Result<Self, TlsError> {
+        let chain = read_pem_certs(chain)?;
+        let key = read_pem_private_key(key)?;
         Self::from_der(chain, key)
     }
 
@@ -471,15 +472,15 @@ impl TlsClientConfig {
     pub fn from_ca_pem_with_identity(
         ca_pem: &[u8],
         server_name: &str,
-        mut cert_pem: &[u8],
-        mut key_pem: &[u8],
+        cert_pem: &[u8],
+        key_pem: &[u8],
     ) -> Result<Self, TlsError> {
         let (server_name, roots) = Self::read_ca_pem(ca_pem, server_name)?;
-        let chain = rustls_pemfile::certs(&mut cert_pem).collect::<io::Result<Vec<_>>>()?;
+        let chain = read_pem_certs(cert_pem)?;
         if chain.is_empty() {
             return Err(TlsError::MissingCertificate);
         }
-        let key = rustls_pemfile::private_key(&mut key_pem)?.ok_or(TlsError::MissingPrivateKey)?;
+        let key = read_pem_private_key(key_pem)?;
         let provider = tls_crypto_provider();
         let identity = CertifiedKey::new(chain, provider.key_provider.load_private_key(key)?);
         identity.keys_match()?;
@@ -604,12 +605,42 @@ pub fn connect_pg_tls_with_config<S: Read + Write>(
     })
 }
 
+fn map_pem_err(e: pem::Error) -> TlsError {
+    match e {
+        pem::Error::Io(io_err) => TlsError::Io(io_err),
+        pem::Error::NoItemsFound => TlsError::MissingPrivateKey,
+        _ => TlsError::InvalidCertificate,
+    }
+}
+
+fn read_pem_certs(reader: impl BufRead) -> Result<Vec<CertificateDer<'static>>, TlsError> {
+    CertificateDer::pem_reader_iter(reader)
+        .collect::<Result<Vec<_>, _>>()
+        .map_err(|e| match e {
+            pem::Error::Io(io_err) => TlsError::Io(io_err),
+            _ => TlsError::InvalidCertificate,
+        })
+}
+
+fn read_pem_private_key(reader: impl BufRead) -> Result<PrivateKeyDer<'static>, TlsError> {
+    PrivateKeyDer::from_pem_reader(reader).map_err(map_pem_err)
+}
+
 fn read_root_store(mut ca: impl BufRead) -> Result<RootCertStore, TlsError> {
-    let mut roots = RootCertStore::empty();
-    for item in rustls_pemfile::read_all(&mut ca) {
-        let rustls_pemfile::Item::X509Certificate(cert) = item? else {
+    let mut raw = Vec::new();
+    ca.read_to_end(&mut raw)?;
+    // Fail closed if the CA bundle contains any non-certificate PEM item (e.g. a private key).
+    for line in raw.split(|&b| b == b'\n') {
+        let trimmed = line.trim_ascii();
+        if let Some(rest) = trimmed.strip_prefix(b"-----BEGIN ")
+            && rest != b"CERTIFICATE-----"
+            && rest != b"X509 CERTIFICATE-----"
+        {
             return Err(TlsError::InvalidCertificate);
-        };
+        }
+    }
+    let mut roots = RootCertStore::empty();
+    for cert in read_pem_certs(raw.as_slice())? {
         roots.add(cert)?;
     }
     if roots.is_empty() {
