@@ -14,13 +14,11 @@ license = "Apache-2.0"
 repository = "https://github.com/SylphxAI/sylphx-pg-foundation"
 
 [workspace.dependencies]
-base64 = "0.22"
 hmac = "0.12"
 pbkdf2 = { version = "0.12", default-features = false, features = ["hmac"] }
 pkcs1 = "0.7"
 rcgen = { version = "0.14", default-features = false, features = ["pem", "ring"] }
 rustls = { version = "0.23", default-features = false, features = ["ring", "std", "tls12"] }
-rustls-pemfile = "2"
 rustls-pki-types = "1"
 sha2 = "0.10"
 subtle = "2.6"
