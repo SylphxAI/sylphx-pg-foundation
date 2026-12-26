@@ -220,6 +220,9 @@ impl Parser<'_> {
         } else if self.word("server") {
             let object = self.object(ObjectKind::ForeignServer)?;
             (CommentKind::Object(ObjectKind::ForeignServer), object)
+        } else if self.word("extension") {
+            let object = self.object(ObjectKind::Extension)?;
+            (CommentKind::Object(ObjectKind::Extension), object)
         } else {
             let kind = [
                 (K::Table, ObjectKind::Table),
