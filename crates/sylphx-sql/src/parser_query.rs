@@ -873,7 +873,7 @@ impl Parser<'_> {
         })
     }
     // Both LATERAL func_table and each ROWS FROM item use func_expr_windowless.
-    fn special_from_function(&mut self) -> Result<Option<Expr>> {
+    pub(super) fn special_from_function(&mut self) -> Result<Option<Expr>> {
         if (self.is_kw(K::Cast) && self.nth(1) == &T::LParen)
             || (self.is_kw(K::Collation)
                 && self.nth(1) == &T::Keyword(K::For)
